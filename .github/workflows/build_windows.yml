@@ -1,0 +1,49 @@
+name: Build Windows EXE & Installer
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Enable Windows Desktop & Generate Windows Runner if missing
+        run: |
+          flutter config --enable-windows-desktop
+          if (!(Test-Path -Path "windows")) {
+            flutter create --platforms=windows .
+          }
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build Windows Release EXE
+        run: flutter build windows --release
+
+      - name: Compile Full Windows Installer (Setup.exe) with Inno Setup
+        run: |
+          iscc installer/setup.iss
+
+      - name: Upload Windows Installer (Setup.exe)
+        uses: actions/upload-artifact@v4
+        with:
+          name: SlotCDPlayer-Windows-Setup-EXE
+          path: build/installer/SlotCDPlayer_Setup.exe
+
+      - name: Upload Portable Release Bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: SlotCDPlayer-Windows-Portable
+          path: build/windows/x64/runner/Release/
